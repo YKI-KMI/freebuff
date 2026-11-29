@@ -8,6 +8,8 @@ import type { ToolRenderConfig } from './types'
 export interface ParsedTerminalOutput {
   output: string | null
   startingCwd?: string
+  /** The command that actually ran, when the result reports one. */
+  command?: string
 }
 
 /**
@@ -25,6 +27,8 @@ export const parseTerminalOutput = (rawOutput: string | undefined): ParsedTermin
     const value = Array.isArray(parsed) ? parsed[0]?.value : parsed
     if (value) {
       const startingCwd = value.startingCwd
+      const command =
+        typeof value.command === 'string' ? value.command : undefined
       // Handle error case
       if (value.errorMessage) {
         return { output: `Error: ${value.errorMessage}`, startingCwd }
@@ -34,7 +38,7 @@ export const parseTerminalOutput = (rawOutput: string | undefined): ParsedTermin
       const stdout = value.stdout || ''
       const stderr = value.stderr || ''
       const output = (stdout + stderr).trimEnd() || null
-      return { output, startingCwd }
+      return { output, startingCwd, command }
     }
     return { output: null }
   } catch {
@@ -54,14 +58,19 @@ export const RunTerminalCommandComponent = defineToolComponent({
   render(toolBlock, _theme, options): ToolRenderConfig {
     // Extract command and timeout from input
     const input = toolBlock.input as { command?: string; timeout_seconds?: number } | undefined
-    const command =
+    const inputCommand =
       typeof input?.command === 'string'
         ? sanitizeTerminalOutput(input.command.trim())
         : ''
     const timeoutSeconds = typeof input?.timeout_seconds === 'number' ? input.timeout_seconds : undefined
 
-    // Extract output and startingCwd from tool result
-    const { output, startingCwd } = parseTerminalOutput(toolBlock.output)
+    // The result names the command that actually ran, which differs from the
+    // input only when a pre-execution hook rewrote it.
+    const { output, startingCwd, command: effectiveCommand } =
+      parseTerminalOutput(toolBlock.output)
+    const command = effectiveCommand?.trim()
+      ? sanitizeTerminalOutput(effectiveCommand.trim())
+      : inputCommand
 
     // Custom content component using shared TerminalCommandDisplay
     const content = (

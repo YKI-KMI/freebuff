@@ -206,3 +206,55 @@ describe('display-ad opt-in', () => {
     expect(loadSettings().displayAds).toBeUndefined()
   })
 })
+
+describe('the Bash tool pre-execution hook setting', () => {
+  // The loader is an allowlist: dropping a switched-off hook would erase its
+  // command from the file on the next save, so the off switch could never keep
+  // the configuration it was turning down.
+  test('keeps a switched-off hook across a save', () => {
+    testConfigDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'freebuff-settings-test-'),
+    )
+    getConfigDirSpy = spyOn(auth, 'getConfigDir').mockReturnValue(testConfigDir)
+    fs.writeFileSync(
+      getSettingsPath(),
+      JSON.stringify({
+        bashCommandHook: { enabled: false, command: 'rtk hook' },
+      }),
+    )
+
+    expect(loadSettings().bashCommandHook).toEqual({
+      enabled: false,
+      command: 'rtk hook',
+    })
+    saveSettings({ adsEnabled: false })
+    expect(loadSettings().bashCommandHook).toEqual({
+      enabled: false,
+      command: 'rtk hook',
+    })
+  })
+
+  test('drops a hook with no command and clamps its timeout', () => {
+    testConfigDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'freebuff-settings-test-'),
+    )
+    getConfigDirSpy = spyOn(auth, 'getConfigDir').mockReturnValue(testConfigDir)
+    fs.writeFileSync(
+      getSettingsPath(),
+      JSON.stringify({
+        bashCommandHook: { enabled: true, command: ' rtk hook ', timeoutMs: 60_000 },
+      }),
+    )
+    expect(loadSettings().bashCommandHook).toEqual({
+      enabled: true,
+      command: 'rtk hook',
+      timeoutMs: 10_000,
+    })
+
+    fs.writeFileSync(
+      getSettingsPath(),
+      JSON.stringify({ bashCommandHook: { enabled: true, command: '   ' } }),
+    )
+    expect(loadSettings().bashCommandHook).toBeUndefined()
+  })
+})

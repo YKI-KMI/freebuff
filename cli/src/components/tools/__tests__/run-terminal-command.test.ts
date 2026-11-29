@@ -34,7 +34,7 @@ const createJsonOutput = (stdout: string, stderr = ''): string => {
     {
       type: 'json',
       value: {
-        command: 'test',
+        command: 'ls -la',
         stdout,
         stderr,
         exitCode: 0,
@@ -195,7 +195,7 @@ describe('RunTerminalCommandComponent', () => {
         {
           type: 'json',
           value: {
-            command: 'test',
+            command: 'ls -la',
             errorMessage: 'Something went wrong',
             stdout: '',
             stderr: '',
@@ -228,6 +228,42 @@ describe('RunTerminalCommandComponent', () => {
 
       expect(output).toBe('/project')
       expect(startingCwd).toBe('/project')
+    })
+  })
+})
+
+describe('a command rewritten by a pre-execution hook', () => {
+  const mockTheme = {} as ChatTheme
+  const mockOptions = {
+    availableWidth: 80,
+    indentationOffset: 0,
+    labelWidth: 10,
+  }
+  const rewrittenOutput = JSON.stringify([
+    {
+      type: 'json',
+      value: {
+        command: 'git status --porcelain',
+        stdout: 'clean',
+        exitCode: 0,
+      },
+    },
+  ])
+
+  test('renders the command that actually ran', () => {
+    const result = RunTerminalCommandComponent.render(
+      createToolBlock('git status', rewrittenOutput),
+      mockTheme,
+      mockOptions,
+    )
+    const content = result.content as { props: { command?: string } }
+
+    expect(content.props.command).toBe('git status --porcelain')
+  })
+
+  test('parseTerminalOutput reports that command', () => {
+    expect(parseTerminalOutput(rewrittenOutput)).toMatchObject({
+      command: 'git status --porcelain',
     })
   })
 })

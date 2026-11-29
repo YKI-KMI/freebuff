@@ -60,17 +60,19 @@ export const TerminalCommandDisplay = ({
 
   // Command header - shared between output and no-output cases
   const commandHeader = (
-    <text style={{ wrapMode: 'word' }}>
-      <span fg={theme.success}>$ </span>
-      <span fg={theme.foreground} attributes={TextAttributes.BOLD}>
-        {command}
-      </span>
-      {timeoutLabel && (
-        <span fg={theme.muted} attributes={TextAttributes.DIM}>
-          {' '}({timeoutLabel})
+    <box style={{ flexDirection: 'column', gap: 0, width: '100%' }}>
+      <text style={{ wrapMode: 'word' }}>
+        <span fg={theme.success}>$ </span>
+        <span fg={theme.foreground} attributes={TextAttributes.BOLD}>
+          {command}
         </span>
-      )}
-    </text>
+        {timeoutLabel && (
+          <span fg={theme.muted} attributes={TextAttributes.DIM}>
+            {' '}({timeoutLabel})
+          </span>
+        )}
+      </text>
+    </box>
   )
 
   // No output case

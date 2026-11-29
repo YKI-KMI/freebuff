@@ -17,6 +17,7 @@ import {
   migrateSavedDefaultModel,
   type SavedModelStore,
 } from '@codebuff/common/util/freebuff-default-model-migration'
+import { TERMINAL_COMMAND_HOOK_TIMEOUT_MAX_MS } from '@codebuff/sdk'
 
 import { getConfigDir } from './auth'
 import { AGENT_MODES } from './constants'
@@ -99,6 +100,23 @@ export interface Settings {
   /** Local day (`YYYY-MM-DD`) the user hid the `cliSplash` sponsor block
    *  ("hide for today"). Any other day draws it again. */
   displayAdSplashHiddenOn?: string
+  /**
+   * Opt-in Bash-tool pre-execution hook: a command the CLI runs before each
+   * terminal command the agent asks for, which may rewrite it (Claude Code's
+   * `PreToolUse` rewrite contract). This is how RTK-style output compression
+   * applies to every Bash call.
+   *
+   * Only this file configures it -- never a hooks file in the repository -- and
+   * it stays off unless `enabled` is true. A hook that exits non-zero, times
+   * out or answers nothing usable leaves the command unchanged.
+   */
+  bashCommandHook?: {
+    enabled: boolean
+    /** Shell command; the hook payload arrives on stdin. */
+    command: string
+    /** Hard limit in milliseconds. Default 2000, at most 10000. */
+    timeoutMs?: number
+  }
 }
 
 /**
@@ -301,6 +319,31 @@ const validateSettings = (parsed: unknown): Settings => {
     /^\d{4}-\d{2}-\d{2}$/.test(obj.displayAdSplashHiddenOn)
   ) {
     settings.displayAdSplashHiddenOn = obj.displayAdSplashHiddenOn
+  }
+
+  // Keep a switched-off hook: dropping it here would erase the user's command
+  // from the file on the next save (this loader is an allowlist).
+  const bashCommandHook = obj.bashCommandHook as Record<string, unknown> | null
+  if (bashCommandHook && typeof bashCommandHook === 'object') {
+    const command =
+      typeof bashCommandHook.command === 'string'
+        ? bashCommandHook.command.trim()
+        : ''
+    if (command && typeof bashCommandHook.enabled === 'boolean') {
+      const timeoutMs =
+        typeof bashCommandHook.timeoutMs === 'number' &&
+        Number.isFinite(bashCommandHook.timeoutMs)
+          ? Math.min(
+              Math.max(Math.round(bashCommandHook.timeoutMs), 100),
+              TERMINAL_COMMAND_HOOK_TIMEOUT_MAX_MS,
+            )
+          : undefined
+      settings.bashCommandHook = {
+        enabled: bashCommandHook.enabled,
+        command,
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+      }
+    }
   }
 
   return settings

@@ -4,6 +4,7 @@ import { AskUserBridge } from '@codebuff/common/utils/ask-user-bridge'
 import { CodebuffClient } from '@codebuff/sdk'
 
 import { getAuthTokenDetails } from './auth'
+import { loadBashCommandHook } from './bash-command-hook'
 import { getCliEnv, getSystemProcessEnv } from './env'
 import { freebuffCatalogCompletionHeaders } from './freebuff-device-key'
 import { loadAgentDefinitions } from './local-agent-registry'
@@ -90,6 +91,9 @@ export async function getCodebuffClient(
 
     try {
       const agentDefinitions = loadAgentDefinitions()
+      // Read once per client: switching the hook on or editing it takes effect
+      // on the next launch, which is also when its command is re-approved.
+      const terminalCommandHook = loadBashCommandHook()
       clientInstance = new CodebuffClient({
         ...(apiKey ? { apiKey } : {}),
         ...(options.byok ? { byok: options.byok } : {}),
@@ -114,6 +118,7 @@ export async function getCodebuffClient(
         logger,
         traceWriter: createTraceWriter(),
         terminalCommandBroker,
+        ...(terminalCommandHook ? { terminalCommandHook } : {}),
         overrideTools: {
           ask_user: async (input: ClientToolCall<'ask_user'>['input']) => {
             const askUserResponse = await AskUserBridge.request(
