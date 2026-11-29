@@ -199,3 +199,44 @@ length cut anyway.
 Thread the broker capability through every interactive command entry point.
 Do not bypass it with a direct `spawn`, add command-active terminal state, or
 fall back to the TUI process when broker startup fails.
+
+### Bash tool pre-execution hook (opt-in)
+
+A terminal command can be rewritten before it runs, by the user's own command,
+without changing the tool the model calls. This is Claude Code's `PreToolUse`
+rewrite contract, so a wrapper such as RTK (output compression) applies to every
+Bash call instead of depending on the model to prefix commands.
+
+The CLI reads the hook from its own `settings.json` and nowhere else -- a
+repository cannot turn one on by adding a file to it -- and it stays off until
+the user switches it on:
+
+```json
+{
+  "bashCommandHook": {
+    "enabled": true,
+    "command": "rtk hook",
+    "timeoutMs": 2000
+  }
+}
+```
+
+Before each `run_terminal_command`, the CLI runs `command` through a shell and
+writes Claude Code's payload to its stdin:
+
+```json
+{"tool_name":"Bash","tool_input":{"command":"git status"},"cwd":"/path/to/project"}
+```
+
+Exit 0 with `hookSpecificOutput.updatedInput.command` on stdout runs that
+command instead. Anything else -- a non-zero exit, a timeout, malformed JSON, an
+empty rewrite, or `FREEBUFF_DISABLE_BASH_HOOK=1` -- runs the command as the
+model wrote it. `timeoutMs` defaults to 2000 and is capped at 10000, and the hook
+gets the same environment as the command (run-only keys and BYOK credentials
+scrubbed). Its stderr is kept for the debug log and never enters the model's
+context.
+
+When a hook rewrites, the tool result names the command that actually ran and
+the transcript header shows that command. The SDK exposes the same stage as
+`terminalCommandHook` on `CodebuffClient` / `run()`; a host that supplies none
+runs every command unchanged.
